@@ -34,7 +34,7 @@ Inkling 2 Mini on MTPLX stays the served model until a tok/s comparison on a qui
 ## Clients
 
 - **Zed** `~/.config/zed/settings.json` -> `language_models.openai_compatible.local-mlx` (plus `splash` and `omlx`) (`max_tokens: 716800`, full `capabilities` block).
-- **pi** `~/.pi/agent/models.json` (Stow-linked from the bench repo, with providers `splash` and `omlx` beside it) -> `providers.local-mlx` with `compat.thinkingFormat: "qwen"` (sends `enable_thinking` + `reasoning_effort`), `headers["x-mtplx-client"]: "pi"`, and `~/.pi/agent/extensions/mtplx-session-headers.ts` (attaches `x-mtplx-session-id` for SSD SessionBank reuse across restarts).
+- **pi** `~/.pi/agent/models.json` (Stow-linked from the bench repo; pi runs this provider only) -> `providers.local-mlx` with `compat.thinkingFormat: "qwen"` (sends `enable_thinking` + `reasoning_effort`), `headers["x-mtplx-client"]: "pi"`, and `~/.pi/agent/extensions/mtplx-session-headers.ts` (attaches `x-mtplx-session-id` for SSD SessionBank reuse across restarts).
 
 ## Conventions
 
