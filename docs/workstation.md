@@ -40,7 +40,9 @@ headless: the agents, Strata and a headless browser. Which distribution is still
 
 ## Setup once it arrives
 
-1. Install the chosen Linux distribution over Windows, with SSH, and keep the kernel's `amdgpu` driver.
+1. Install the chosen distribution over Windows, minimal and with SSH, and keep the kernel's `amdgpu` driver. Add the
+   user to `video` and `render`, and turn off or tune `systemd-oomd`, which can kill a RAM-heavy model server without a
+   log line ([Strata #4967](https://github.com/Niko1221/Strata/pull/4967)).
 2. Install Strata's terminal:
    `curl -fsSL https://github.com/Niko1221/Strata/releases/latest/download/install.sh -o install.sh && sh install.sh`
 3. `strata launch --plan`, then `strata launch` for Qwen4, then for Inkling 2 Mini. Read `strata launch --help` for the
