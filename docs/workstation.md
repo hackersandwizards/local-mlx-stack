@@ -6,9 +6,7 @@ DDR5-5600, 2 TB NVMe, shipped with Windows 11 Home. Researched 2026-12-07; nothi
 ## What carries over
 
 - **Not the runtimes.** MTPLX, Splash and oMLX are Apple Silicon only (Metal / MLX).
-- **The clients do.** pi runs natively on Windows
-  ([pi Windows docs](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/windows.md)), and so does
-  Zed ([Zed for Windows](https://zed.dev/blog/zed-for-windows-is-here)). Both also run on Linux.
+- **The clients do.** pi, Claude Code, Codex and Zed all run on Linux.
 - **The models do.** Qwen4-35B-A3B and Inkling 2 Mini have GGUF builds
   ([unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF),
   [unsloth/Inkling-2-Mini-GGUF](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF)).
@@ -25,7 +23,7 @@ experts that do not fit the 16 GB card in RAM with a GPU expert cache, and runs 
 Qwen4 does not fit the card whole: the smallest 4-bit build (`UD-IQ4_XS`) is about 19 GiB, so part of the experts live
 in RAM. Inkling fits whole in a ~14-15 GiB build.
 
-## Linux or Windows: the open decision
+## Linux, not Windows (decided 2026-12-07)
 
 |                                        |       Qwen4-35B-A3B decode | Source                                                                   |
 | -------------------------------------- | -------------------------: | ------------------------------------------------------------------------ |
@@ -37,17 +35,14 @@ Other people's RX 9070 XT, one report each, not our machine. Inkling 2 Mini on S
 ([#8299](https://github.com/Niko1221/Strata/pull/8299)).
 
 Windows costs roughly half the Qwen4 speed: it withholds VRAM for the desktop, and Strata's Qwen4 engine hangs at start
-on Windows RX 9070 XT ([#7967](https://github.com/Niko1221/Strata/issues/7967), open on 2026-12-07). Recommendation:
-dual-boot Ubuntu LTS beside Windows and serve from Linux.
+on Windows RX 9070 XT ([#7967](https://github.com/Niko1221/Strata/issues/7967), open on 2026-12-07). The box runs Linux,
+headless: the agents, Strata and a headless browser. Which distribution is still open.
 
 ## Setup once it arrives
 
-1. Decide Linux dual-boot or Windows only. For Linux: shrink the Windows partition, install Ubuntu LTS, keep the
-   kernel's `amdgpu` driver. For Windows: install the current AMD Adrenalin driver.
+1. Install the chosen Linux distribution over Windows, with SSH, and keep the kernel's `amdgpu` driver.
 2. Install Strata's terminal:
-   - Linux:
-     `curl -fsSL https://github.com/Niko1221/Strata/releases/latest/download/install.sh -o install.sh && sh install.sh`
-   - Windows (PowerShell): `irm https://github.com/Niko1221/Strata/releases/latest/download/install.ps1 | iex`
+   `curl -fsSL https://github.com/Niko1221/Strata/releases/latest/download/install.sh -o install.sh && sh install.sh`
 3. `strata launch --plan`, then `strata launch` for Qwen4, then for Inkling 2 Mini. Read `strata launch --help` for the
    current family and model names before scripting it.
 4. Install pi and Zed. `strata connect pi --check` sends one prompt and one tool call; then `--write`. Mirror the bench
@@ -55,5 +50,5 @@ dual-boot Ubuntu LTS beside Windows and serve from Linux.
    Strata prints.
 5. Measure with [`scripts/compare.py`](../scripts/compare.py) (`just compare <label> <port> <model>`) on the port Strata
    prints, both models, alternating, with the Mac's numbers beside them.
-6. Only if Strata fails: llama.cpp's ROCm or Vulkan release build with MTP / DSpark speculative decoding and expert
-   offload to RAM. Read its `--help` for the flags of that build.
+6. Only if Strata fails: llama.cpp's ROCm or Vulkan Linux release build with MTP / DSpark speculative decoding and
+   expert offload to RAM. Read its `--help` for the flags of that build.
