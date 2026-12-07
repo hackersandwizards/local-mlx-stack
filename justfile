@@ -78,15 +78,16 @@ serve-splash-qwen4:
 serve-splash-inkling:
     splash serve --model unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M --served-model-name inkling-2-mini --port 8002 --no-webui
 
-# Serve ~/.omlx/models headless on oMLX (DFlash2 for Qwen4: just omlx-dflash) on :8003
+# Serve ~/.omlx/models headless on oMLX on :8003 (DFlash2 for Qwen4: just omlx-dflash first)
 [group('contenders')]
 serve-omlx:
     {{OMLX}} serve --model-dir "$HOME/.omlx/models" --port 8003 --headless
 
-# Turn on DFlash2 for Qwen4 on the running oMLX server
+# Qwen4's processor code is byte-identical to Qwen/Qwen4-35B-A3B's own, hence trust_remote_code.
+# Turn on DFlash2 for Qwen4 in oMLX's model settings, while oMLX is stopped
 [group('contenders')]
-omlx-dflash:
-    curl -sf -X PUT http://127.0.0.1:8003/admin/api/models/Qwen4-35B-A3B-oQ4e-mtp/settings -H 'Content-Type: application/json' -d "{\"dflash_enabled\": true, \"mtp_enabled\": false, \"dflash_draft_model\": \"$HOME/.omlx/models/Qwen4-35B-A3B-Dflash2\"}" | jq .
+omlx-dflash offload="true":
+    jq --arg d "$HOME/.omlx/models/Qwen4-35B-A3B-Dflash2" --argjson o {{offload}} '.models["Qwen4-35B-A3B-oQ4e-mtp"] += {dflash_enabled: true, mtp_enabled: false, dflash_draft_model: $d, trust_remote_code: true, qwen4_ple_ssd_offload: $o}' "$HOME/.omlx/model_settings.json" > "$HOME/.omlx/model_settings.json.new" && mv "$HOME/.omlx/model_settings.json.new" "$HOME/.omlx/model_settings.json"
 
 # Streamed tok/s for one running server, e.g. just compare splash-qwen4 8002 qwen4-35b-a3b
 [group('check')]
