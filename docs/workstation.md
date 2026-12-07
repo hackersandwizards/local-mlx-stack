@@ -54,6 +54,14 @@ and Omarchy, a desktop distribution whose headless server edition is unmerged
 ([#11289](https://github.com/omacom/omarchy/pull/11289)) and whose Chromium crashes headless
 ([#20719](https://github.com/omacom/omarchy/issues/20719)).
 
+## Where inference runs (open until the Mac comparison)
+
+Agents and T3 run on the workstation. Whether their model runs there (Strata) or on the MacBook waits for the tok/s
+comparison on a quiet Mac. For the workstation: always on, its GPU otherwise idle, the MacBook not slowed. For the
+MacBook: only if Qwen4 runs clearly faster there than the 113 tok/s measured on this card; it then needs MTPLX or Splash
+bound beyond `127.0.0.1` with an API key, a tunnel such as Tailscale away from home, and the agents stop whenever the
+MacBook is closed or away. The MacBook keeps its own stack for offline use either way.
+
 ## Setup once it arrives
 
 1. Install CachyOS over Windows without a desktop, with the `linux-cachyos-server` kernel and SSH, and keep the kernel's
