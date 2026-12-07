@@ -36,13 +36,30 @@ Other people's RX 9070 XT, one report each, not our machine. Inkling 2 Mini on S
 
 Windows costs roughly half the Qwen4 speed: it withholds VRAM for the desktop, and Strata's Qwen4 engine hangs at start
 on Windows RX 9070 XT ([#7967](https://github.com/Niko1221/Strata/issues/7967), open on 2026-12-07). The box runs Linux,
-headless: the agents, Strata and a headless browser. Which distribution is still open.
+headless: the agents, Strata and a headless browser.
+
+## Distribution: CachyOS without a desktop (decided 2026-12-07)
+
+The distribution barely moves decode speed: Strata's `rx9070` package carries its own HIP runtime, so the same binary
+runs everywhere, and decode is bound by VRAM and RAM bandwidth (judgement, no cross-distribution measurement exists).
+Running without a desktop matters more: Strata reserves about 2 GiB more VRAM when the card also drives a compositor
+([AMD_HIP.md](https://github.com/Niko1221/Strata/blob/main/docs/AMD_HIP.md)).
+
+CachyOS brings the newest kernel (7.3, `linux-cachyos-server`) and packages built for Zen 5, which speeds up the
+CPU-side work of the agents. Its costs: rolling updates by hand, and its own `hip-runtime-amd` crashed Strata source
+builds ([#6513](https://github.com/Niko1221/Strata/issues/6513)), so Strata runs on its bundled runtime.
+
+Compared: Ubuntu Server 26.04 LTS, where the RX 9070 XT numbers above were measured and which AMD lists for this card,
+and Omarchy, a desktop distribution whose headless server edition is unmerged
+([#11289](https://github.com/omacom/omarchy/pull/11289)) and whose Chromium crashes headless
+([#20719](https://github.com/omacom/omarchy/issues/20719)).
 
 ## Setup once it arrives
 
-1. Install the chosen distribution over Windows, minimal and with SSH, and keep the kernel's `amdgpu` driver. Add the
-   user to `video` and `render`, and turn off or tune `systemd-oomd`, which can kill a RAM-heavy model server without a
-   log line ([Strata #4967](https://github.com/Niko1221/Strata/pull/4967)).
+1. Install CachyOS over Windows without a desktop, with the `linux-cachyos-server` kernel and SSH, and keep the kernel's
+   `amdgpu` driver. Add the user to `video` and `render`, and turn off or tune `systemd-oomd`, which can kill a
+   RAM-heavy model server without a log line ([Strata #4967](https://github.com/Niko1221/Strata/pull/4967)). Update by
+   hand (`pacman -Syu`), never unattended.
 2. Install Strata's terminal:
    `curl -fsSL https://github.com/Niko1221/Strata/releases/latest/download/install.sh -o install.sh && sh install.sh`
 3. `strata launch --plan`, then `strata launch` for Qwen4, then for Inkling 2 Mini. Read `strata launch --help` for the
