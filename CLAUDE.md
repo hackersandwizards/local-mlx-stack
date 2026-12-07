@@ -23,10 +23,18 @@ Local MLX inference on this MacBook Pro (M3 Max, 64 GB unified memory, ~400 GB/s
 - `Optimized-Speed` (17.2 GB) was chosen over `Optimized-Quality` (20.2 GB) and `Bare-Speed` (16.0 GB): on Youssofal's model card it has no measurable loss penalty against the original weights (`-0.0007 ± 0.0031` nats, 96.5% top-1 agreement) while cutting RAM by 3 GB and raising decode speed (+14% average, +21% long answers on M5 Max).
 - Because MTPLX 2.13.3 carries Inkling's own sampler, template, reasoning parser, and pack resolution natively, no `models.sh`, `serve.sh`, `pull.sh`, or symlinks are needed.
 
+## Contenders under test (2026-12-07)
+
+Inkling 2 Mini on MTPLX stays the served model until a tok/s comparison on a quiet machine picks a winner. The contenders, chosen for DFlash2 speculative decoding (the target model verifies every drafted token, so output stays the target's):
+
+- Splash 1.7.7 (`brew install incoai/tap/splash`) on :8002: `just serve-splash-qwen4` (Unsloth `UD-Q4_K_M`, draft `RadixArk/Qwen4-35B-A3B-Dflash2`) or `just serve-splash-inkling`. Models live in the Hugging Face cache.
+- oMLX 0.8.6rc1 (release DMG, which carries the custom Metal kernels) on :8003: `just serve-omlx`, then `just omlx-dflash`. Models live in `~/.omlx/models`.
+- Measure with `just compare <label> <port> <model>` after the checks under Conventions. MTPLX v3, which the Youssofal Qwen4 packs need, is unreleased.
+
 ## Clients
 
-- **Zed** `~/.config/zed/settings.json` -> `language_models.openai_compatible.local-mlx` (`max_tokens: 716800`, full `capabilities` block).
-- **pi** `~/.pi/agent/models.json` -> `providers.local-mlx` with `compat.thinkingFormat: "qwen"` (sends `enable_thinking` + `reasoning_effort`), `headers["x-mtplx-client"]: "pi"`, and `~/.pi/agent/extensions/mtplx-session-headers.ts` (attaches `x-mtplx-session-id` for SSD SessionBank reuse across restarts).
+- **Zed** `~/.config/zed/settings.json` -> `language_models.openai_compatible.local-mlx` (plus `splash` and `omlx`) (`max_tokens: 716800`, full `capabilities` block).
+- **pi** `~/.pi/agent/models.json` (Stow-linked from the bench repo, with providers `splash` and `omlx` beside it) -> `providers.local-mlx` with `compat.thinkingFormat: "qwen"` (sends `enable_thinking` + `reasoning_effort`), `headers["x-mtplx-client"]: "pi"`, and `~/.pi/agent/extensions/mtplx-session-headers.ts` (attaches `x-mtplx-session-id` for SSD SessionBank reuse across restarts).
 
 ## Conventions
 

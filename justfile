@@ -64,3 +64,31 @@ doctor:
       exit 1
     fi
     echo "✓ {{MODEL}} ($tier/$runtime)"
+
+# --- Contenders (2026-12-07): Qwen4-35B-A3B and Inkling 2 Mini with DFlash2 drafts ---
+OMLX := "/Applications/oMLX.app/Contents/MacOS/omlx-cli"
+
+# Serve Qwen4-35B-A3B on Splash (DFlash2 draft chosen automatically) on :8002
+[group('contenders')]
+serve-splash-qwen4:
+    splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M --served-model-name qwen4-35b-a3b --port 8002 --no-webui
+
+# Serve Inkling 2 Mini on Splash (DFlash2 draft chosen automatically) on :8002
+[group('contenders')]
+serve-splash-inkling:
+    splash serve --model unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M --served-model-name inkling-2-mini --port 8002 --no-webui
+
+# Serve ~/.omlx/models headless on oMLX (DFlash2 for Qwen4: just omlx-dflash) on :8003
+[group('contenders')]
+serve-omlx:
+    {{OMLX}} serve --model-dir "$HOME/.omlx/models" --port 8003 --headless
+
+# Turn on DFlash2 for Qwen4 on the running oMLX server
+[group('contenders')]
+omlx-dflash:
+    curl -sf -X PUT http://127.0.0.1:8003/admin/api/models/Qwen4-35B-A3B-oQ4e-mtp/settings -H 'Content-Type: application/json' -d "{\"dflash_enabled\": true, \"mtp_enabled\": false, \"dflash_draft_model\": \"$HOME/.omlx/models/Qwen4-35B-A3B-Dflash2\"}" | jq .
+
+# Streamed tok/s for one running server, e.g. just compare splash-qwen4 8002 qwen4-35b-a3b
+[group('check')]
+compare label port model runs="3":
+    scripts/compare.py {{label}} {{port}} {{model}} {{runs}}
