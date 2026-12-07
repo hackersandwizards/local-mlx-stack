@@ -9,6 +9,7 @@ One OpenAI-compatible server on loopback: [MTPLX](https://github.com/youssofal/M
 | Know what was measured, and what was not | [docs/measurements.md](docs/measurements.md) |
 | Change thinking, context or SSD cache | [docs/configuration.md](docs/configuration.md) |
 | Fix an error | [docs/troubleshooting.md](docs/troubleshooting.md) |
+| Run the same models on the AMD workstation | [docs/workstation.md](docs/workstation.md) |
 | Change this repository | [CLAUDE.md](CLAUDE.md) |
 
 ## Requirements and first run
