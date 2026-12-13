@@ -5,8 +5,8 @@ require() {
   command -v "$1" >/dev/null 2>&1 || { printf 'pre-commit: install %s (brew install %s)\n' "$1" "$1" >&2; exit 1; }
 }
 
-require gitleaks
-gitleaks git --pre-commit --staged --redact --verbose --no-banner --log-level warn
+require betterleaks
+betterleaks git --pre-commit --staged --redact --verbose --no-banner --log-level warn
 
 git diff --cached --name-only -z --diff-filter=ACMR | while IFS= read -r -d '' path; do
   case "$path" in
