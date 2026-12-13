@@ -66,6 +66,8 @@ http://127.0.0.1:8001/v1  -> inkling-2-mini
 
 ## Work on it
 
+Run `just hooks` once per clone to enable the Git hooks.
+
 The recipes live in the `justfile`, the benchmark in `scripts/bench.sh`. `just doctor` plus one request is the check after a change: there is no test suite and no release. Rules and reasoning: [CLAUDE.md](CLAUDE.md).
 
 ## License

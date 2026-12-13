@@ -9,6 +9,11 @@ MODEL_DIR := env_var("HOME") + "/.mtplx/models/Youssofal--Inkling-2-Mini-MTPLX-O
 default:
     @just --list
 
+# Enable this clone's Git hooks
+[group('setup')]
+hooks:
+    git config core.hooksPath .githooks
+
 # Serve the model in the foreground on 127.0.0.1:{{PORT}}
 [group('server')]
 serve:
