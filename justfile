@@ -1,9 +1,10 @@
-# One model, one port, one MTPLX server.
-export MODEL := "inkling-2-mini"
-export REPO := "Youssofal/Inkling-2-Mini-MTPLX-Optimized-Speed"
-export PORT := "8001"
-SSD_CACHE_MAX := "20GB"
-MODEL_DIR := env_var("HOME") + "/.mtplx/models/Youssofal--Inkling-2-Mini-MTPLX-Optimized-Speed"
+# Foreground inference and checks for the macOS client and Linux workstation.
+set positional-arguments
+
+MODEL := "qwen4-35b-a3b"
+MAC_PACK := "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M"
+MAC_PORT := "8001"
+WORKSTATION_PORT := "8002"
 
 [private]
 default:
@@ -14,106 +15,135 @@ default:
 hooks:
     git config core.hooksPath .githooks
 
-# Serve the model in the foreground on 127.0.0.1:{{PORT}}
+# Serve in the foreground on the current host
 [group('server')]
 serve:
-    mtplx quickstart       --model {{REPO}}       --model-id {{MODEL}}       --host 127.0.0.1       --port {{PORT}}       --ssd-session-cache-max-size {{SSD_CACHE_MAX}}       --no-stats-footer       --yes
+    @case "$(uname -s)" in \
+      Darwin) exec just serve-mac ;; \
+      Linux) exec just serve-workstation ;; \
+      *) echo "Unsupported OS: $(uname -s)" >&2; exit 1 ;; \
+    esac
 
-# Download or update the model pack into ~/.mtplx/models
-[group('model')]
-pull:
-    mkdir -p "$HOME/.mtplx/models" && touch "$HOME/.mtplx/models/.metadata_never_index"
-    HF_HUB_DISABLE_XET=1 mtplx pull {{REPO}}
+# Serve the installed Splash model offline on macOS
+[group('server')]
+serve-mac: (_serve-mac "--offline")
 
-# Measure end-to-end decode throughput against :{{PORT}}
+# Fetch the Splash weights on first run, then serve them
+[group('setup')]
+pull-mac: _serve-mac
+
+[private]
+_serve-mac *args:
+    exec splash serve --model {{ MAC_PACK }} --served-model-name {{ MODEL }} --announce-served-name --host 127.0.0.1 --port {{ MAC_PORT }} --kv-format nvfp4 --strict-thinking auto --persistent-cache --no-webui "$@"
+
+# Serve Strata in the foreground on Linux when strata.service is stopped
+[group('server')]
+serve-workstation:
+    #!/usr/bin/env bash
+    set -eo pipefail
+    if systemctl is-active --quiet strata.service; then
+      echo 'Strata is already running. For foreground use, first run: sudo systemctl stop strata.service' >&2
+      exit 1
+    fi
+    env_file="$HOME/.config/strata/service.env"
+    STRATA_EXTRA_ARGS=()
+    if [[ -f "$env_file" ]]; then
+      source "$env_file"
+    fi
+    if (( ${#STRATA_EXTRA_ARGS[@]} == 0 )); then
+      STRATA_EXTRA_ARGS=(--parallel 1 --offline)
+    fi
+    export STRATA_COMPONENTS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/strata/components"
+    export STRATA_ENGINE_BACKEND=hip
+    exec strata serve "${STRATA_EXTRA_ARGS[@]}" --profile "${STRATA_PROFILE:-{{ MODEL }}}" --host 127.0.0.1 --port {{ WORKSTATION_PORT }}
+
+# Forward Strata to the Mac and Splash to the workstation over SSH
+[group('server')]
+tunnel host="workstation":
+    exec ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 127.0.0.1:{{ WORKSTATION_PORT }}:127.0.0.1:{{ WORKSTATION_PORT }} -R 127.0.0.1:{{ MAC_PORT }}:127.0.0.1:{{ MAC_PORT }} -- "$1"
+
+# Show both OpenAI endpoints and, on Linux, the Strata system service
 [group('check')]
-bench:
-    scripts/bench.sh
-
-# Show MTPLX status, cached models, and what answers on :{{PORT}}
-[group('server')]
 status:
-    @mtplx status
-    @echo ""
-    @mtplx models
-    @echo ""
-    @curl -sf "http://127.0.0.1:{{PORT}}/v1/models" | jq -r '.data[] | "serving: \(.id) (context \(.context_length))"' 2>/dev/null || echo "serving: (stopped)"
+    #!/usr/bin/env bash
+    set -euo pipefail
+    command -v jq >/dev/null || { echo 'Install jq to run just status.' >&2; exit 1; }
+    endpoint() {
+      local label="$1" port="$2" response
+      if response=$(curl -fsS --max-time 3 "http://127.0.0.1:$port/v1/models" 2>/dev/null); then
+        printf '%s: ' "$label"
+        jq -er '.data[0] | "\(.id // error("missing served model ID")) (context \(.context_length // .max_model_len // .max_context_length // .max_context // "not reported"))"' <<<"$response"
+      else
+        printf '%s: (stopped / no tunnel)\n' "$label"
+      fi
+    }
+    result=0
+    endpoint 'MacBook · Splash' {{ MAC_PORT }} || result=1
+    endpoint 'Workstation · Strata' {{ WORKSTATION_PORT }} || result=1
+    if [[ "$(uname -s)" == Linux ]]; then
+      printf 'strata.service: '
+      systemctl is-active strata.service || true
+    fi
+    exit "$result"
 
-# Stop the MTPLX daemon on :{{PORT}}
-[group('server')]
-stop:
-    mtplx stop --port {{PORT}}
-
-# Check mtplx, llguidance, and the pulled pack's runtime contract
+# Check local binaries, weights or service setup
 [group('check')]
 doctor:
     #!/usr/bin/env bash
     set -euo pipefail
-    command -v mtplx >/dev/null || { echo "✗ mtplx missing — run: mise install" >&2; exit 1; }
-    echo "✓ $(mtplx --version | head -1)"
-    MTPLX_PY=$(mtplx status 2>/dev/null | awk '/^python:/ {print $2}')
-    if [[ -z "$MTPLX_PY" ]] || ! "$MTPLX_PY" -c 'import llguidance' 2>/dev/null; then
-      echo '✗ llguidance missing — add extras = "server" to pypi:mtplx in ~/.config/mise/config.toml' >&2
-      exit 1
-    fi
-    echo "✓ llguidance"
-    if [[ ! -d "{{MODEL_DIR}}" ]]; then
-      echo "✗ {{REPO}} not pulled — run: just pull" >&2
-      exit 1
-    fi
-    verdict=$(mtplx inspect --json --no-strict-exit-code "{{MODEL_DIR}}")
-    tier=$(jq -r '.compatibility.tier // "unknown"' <<<"$verdict")
-    runtime=$(jq -r '.compatibility.runtime_compatibility // "unknown"' <<<"$verdict")
-    if [[ "$tier" != "verified" || "$runtime" != "native" ]]; then
-      echo "✗ contract check failed: tier=$tier runtime=$runtime" >&2
-      exit 1
-    fi
-    echo "✓ {{MODEL}} ($tier/$runtime)"
+    fail() { printf '%s\n' "$*" >&2; exit 1; }
+    case "$(uname -s)" in
+      Darwin)
+        command -v splash >/dev/null || fail 'Install Splash 1.8.2 (incoai/tap/splash).'
+        version=$(splash --version)
+        printf '%s\n' "$version"
+        [[ "$version" == 'Splash 1.8.2' ]] || fail 'Expected Splash 1.8.2; check the runtime version.'
+        command -v jq >/dev/null || fail 'Install jq: brew install jq'
+        model_dir="$HOME/Library/Application Support/Splash/models/{{ MAC_PACK }}"
+        targets=("$model_dir"/target/*.gguf)
+        [[ -s "$model_dir/model.json" && -s "${targets[0]}" && -s "$model_dir/draft/model.safetensors" ]] || fail 'Qwen4 weights or draft missing; run just pull-mac.'
+        for target in "${targets[@]}"; do
+          [[ -s "$target" ]] || fail 'Qwen4 target has a missing or empty shard; run just pull-mac.'
+        done
+        printf 'Installed: %s\n' '{{ MAC_PACK }}'
+        ;;
+      Linux)
+        command -v strata >/dev/null || fail 'Install Strata with the bench installer and add ~/.local/bin to PATH.'
+        env_file="$HOME/.config/strata/service.env"
+        [[ -r "$env_file" ]] || fail 'Configure ~/.config/strata/service.env; see docs/workstation.md.'
+        bash -n "$env_file"
+        [[ "$(systemctl show -p LoadState --value strata.service)" == loaded ]] || fail 'Install strata.service with the bench installer.'
+        printf 'Found strata, service.env, and strata.service.\n'
+        models="${XDG_DATA_HOME:-$HOME/.local/share}/strata/Strata-data/models"
+        [[ -d "$models" ]] || fail 'Strata model directory missing; prepare the profile with strata launch.'
+        fs_type=$(findmnt -n -o FSTYPE -T "$models") || fail 'Cannot identify the Strata model filesystem; check the mount with findmnt.'
+        if [[ "$fs_type" == btrfs ]]; then
+          attrs=$(lsattr -d -- "$models")
+          [[ "${attrs%% *}" == *m* ]] || fail 'Btrfs model directory still allows compression; see docs/workstation.md for chattr +m.'
+          printf 'Btrfs no-compression (m) set on the model directory.\n'
+        else
+          printf 'Model directory is not on Btrfs; skipped no-compression check.\n'
+        fi
+        ;;
+      *) fail "Unsupported OS: $(uname -s)" ;;
+    esac
 
-# --- Contenders (2026-12-07): Qwen4-35B-A3B and Inkling 2 Mini with DFlash2 drafts ---
-OMLX := "/Applications/oMLX.app/Contents/MacOS/omlx-cli"
-QWEN4_PACK := "Youssofal--Qwen4-35B-A3B-MTPLX-Optimized-Speed"
-QWEN4_DIR := env_var("HOME") + "/.mtplx/models/" + QWEN4_PACK
+# Measure end-to-end throughput (override MODEL or PORT in the environment)
+[group('check')]
+bench:
+    scripts/bench.sh
 
-# Serve the local Qwen4 pack on MTPLX 3.1.0 at :8001, instead of Inkling
-[group('contenders')]
-serve-mtplx-qwen4:
-    mtplx serve --model "{{QWEN4_DIR}}" --model-id qwen4-35b-a3b --host 127.0.0.1 --port {{PORT}} --ssd-session-cache-max-size {{SSD_CACHE_MAX}}
-
-# Serve Qwen4-35B-A3B on Splash (DFlash2 draft chosen automatically) on :8002
-[group('contenders')]
-serve-splash-qwen4:
-    splash serve --model unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M --served-model-name qwen4-35b-a3b --port 8002 --no-webui
-
-# Serve Inkling 2 Mini on Splash (DFlash2 draft chosen automatically) on :8002
-[group('contenders')]
-serve-splash-inkling:
-    splash serve --model unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M --served-model-name inkling-2-mini --port 8002 --no-webui
-
-# Serve ~/.omlx/models headless on oMLX on :8003 (DFlash2 for Qwen4: just omlx-dflash first)
-[group('contenders')]
-serve-omlx:
-    {{OMLX}} serve --model-dir "$HOME/.omlx/models" --port 8003 --headless
-
-# Qwen4's processor code is byte-identical to Qwen/Qwen4-35B-A3B's own, hence trust_remote_code.
-# Turn on DFlash2 for Qwen4 in oMLX's model settings, while oMLX is stopped
-[group('contenders')]
-omlx-dflash offload="true":
-    jq --arg d "$HOME/.omlx/models/Qwen4-35B-A3B-Dflash2" --argjson o {{offload}} '.models["Qwen4-35B-A3B-oQ4e-mtp"] += {dflash_enabled: true, mtp_enabled: false, dflash_draft_model: $d, trust_remote_code: true, qwen4_ple_ssd_offload: $o}' "$HOME/.omlx/model_settings.json" > "$HOME/.omlx/model_settings.json.new" && mv "$HOME/.omlx/model_settings.json.new" "$HOME/.omlx/model_settings.json"
-
-# Streamed tok/s for one running server, e.g. just compare splash-qwen4 8002 qwen4-35b-a3b
+# Measure streamed throughput against one running endpoint
 [group('check')]
 compare label port model runs="3":
-    scripts/compare.py {{label}} {{port}} {{model}} {{runs}}
+    scripts/compare.py "$@"
 
-# Run the cross-platform OpenAI throughput and latency matrix
+# Run the OpenAI throughput and latency matrix
 [group('check')]
-[positional-arguments]
 bench-matrix *args:
     @scripts/bench_matrix.py "$@"
 
 # Test OpenAI tool calling on a small code repair with a trusted model server
 [group('check')]
-[positional-arguments]
 pi-sanity *args:
     @scripts/pi_sanity.py "$@"

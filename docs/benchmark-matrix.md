@@ -1,26 +1,30 @@
 # Benchmark matrix
 
-Run the same two Python 3 clients on macOS and Linux, against a local OpenAI-compatible server. Neither client needs third-party Python packages. Before a run, check `uptime`, background CPU usage, and the model reported by `/v1/models`. On Linux, run the clients on the server host to capture its CPU, memory, and GPU readings.
+Run the same Python 3 clients against either local OpenAI-compatible endpoint. They use only the standard library. Check `uptime`, background CPU and the model reported by `just status` before measuring. Run the clients on the serving host if you want its CPU, memory and GPU readings.
 
-## Phase 1: baseline and tool calling
+## Throughput and tool calling
 
-For MTPLX 3.1.0, place `Youssofal/Qwen4-35B-A3B-MTPLX-Optimized-Speed` in `~/.mtplx/models/Youssofal--Qwen4-35B-A3B-MTPLX-Optimized-Speed`. With Inkling stopped, run `just serve-mtplx-qwen4`. On Linux, start the backend configured for your AMD GPU; see [Workstation](workstation.md). Use its actual port and served model ID below.
+Start Splash with `just serve-mac`, or start Strata as described in [Workstation setup](workstation.md). These examples target Splash. For Strata, change the label and use port 8002.
 
 ```sh
-just bench-matrix mac-qwen4 8001 qwen4-35b-a3b --cases short,long,thinking,parallel,sustained,warm --session-id mac-qwen4-bench --out mac-matrix.jsonl
+just bench-matrix mac-qwen4 8001 qwen4-35b-a3b --cases short,long,thinking,parallel,sustained,warm --out mac-matrix.jsonl
 just pi-sanity mac-qwen4 8001 qwen4-35b-a3b --out mac-pi.jsonl
 ```
 
-The matrix emits JSONL to stdout and the optional output file, and a Markdown table to stderr. Compare the same cases across backends with the same `--runs`, `--long-contexts`, and `--sustained-seconds`. The default cooldown is 60 seconds between cold long requests. Long prompts are character-calibrated estimates; compare the server-reported prompt length before interpreting prefill throughput. If a server omits completion usage, throughput is reported using streamed chunks rather than tokenizer counts. A missing telemetry reading is `null`; Linux GPU probes read `card0`. Set `--server-pid` if listener discovery cannot identify the local inference process.
+The matrix emits JSONL to stdout and the optional output file, and a Markdown table to stderr. Compare the same cases with the same `--runs`, `--long-contexts` and `--sustained-seconds`. The default cooldown is 60 seconds between cold long requests. Long prompts are character-calibrated estimates; compare the server-reported prompt length before interpreting prefill throughput. If a server omits completion usage, the script counts streamed chunks instead of tokenizer tokens. Missing telemetry is `null`; Linux GPU probes read `card0`. Set `--server-pid` if listener discovery cannot identify the inference process.
+
+For a short streamed comparison of code, prose and a longer prompt, run `just compare mac-qwen4 8001 qwen4-35b-a3b`.
 
 **Run `pi-sanity` only with a trusted model server, or inside a disposable VM or container.** The test executes model-written Python locally. A temporary directory is not a security sandbox.
 
-## Phase 2: persistent warm cache
+## Splash persistent cache after restart
 
-Finish Phase 1 with the warm case so it is the last workload for that session. Then stop and restart the same MTPLX configuration, keeping its SSD SessionBank directory. Use the same session ID and long-context settings, and do not send other requests for that session first.
+Prime the warm prompt, then stop and restart Splash with the same flags and cache directory. Use the same warm prompt settings and send no other requests before measuring. The matrix CLI requires a `--session-id` for `--warm-only`; Splash reuses the prompt prefix, not this label.
 
 ```sh
-just bench-matrix mac-qwen4-restart 8001 qwen4-35b-a3b --cases warm --warm-only --session-id mac-qwen4-bench --out mac-matrix.jsonl
+just bench-matrix mac-qwen4 8001 qwen4-35b-a3b --cases warm --session-id mac-qwen4-bench
+# Restart Splash now.
+just bench-matrix mac-qwen4-restart 8001 qwen4-35b-a3b --cases warm --warm-only --session-id mac-qwen4-bench --out mac-restart.jsonl
 ```
 
-The first request after restart measures a possible persistent cache hit, without a new prime. Subsequent requests may hit in-memory cache too: compare run 1 separately, and check the server's cache diagnostics before attributing a lower TTFT to SSD restore.
+The first request measures a possible SSD cache hit without priming. Later requests may also hit the in-memory cache. Check the server logs before attributing a lower time to first token to SSD restore.

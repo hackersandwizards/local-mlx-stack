@@ -6,7 +6,8 @@ require() {
 }
 
 require betterleaks
-betterleaks git --pre-commit --staged --redact --verbose --no-banner --log-level warn
+git diff --cached --no-ext-diff --no-textconv --no-color --binary \
+  | betterleaks stdin --redact --no-banner --log-level warn
 
 git diff --cached --name-only -z --diff-filter=ACMR | while IFS= read -r -d '' path; do
   case "$path" in

@@ -1,44 +1,40 @@
 # Configuration
 
-What this repository sets for MTPLX, and what it leaves to MTPLX.
+Both hosts serve `qwen4-35b-a3b` on an OpenAI-compatible API. They use different packs, context limits and input types.
 
-## What this repo owns
+## MacBook: Splash
 
-Four values in the `justfile`: the served id (`inkling-2-mini`), the pack repo (`Youssofal/Inkling-2-Mini-MTPLX-Optimized-Speed`), the loopback port (`8001`), and the SSD SessionBank cap (`20GB`).
+Splash 1.8.2 serves `unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M` with its default DFlash2 draft, `incoai/Qwen4-35B-A3B-DFlash2`. `just serve-mac` binds to `127.0.0.1:8001` and announces the shared model ID in API responses. The tested M3 Max with 64 GB supports 1,048,576 tokens and accepts text, images and PDFs.
 
-MTPLX owns everything else. Useful direct commands:
+- `just pull-mac` starts Splash online to download the target and draft. Later runs use `--offline`.
+- `--kv-format nvfp4` sets the KV format; `--strict-thinking auto` uses the model's automatic thinking policy.
+- `--persistent-cache` keeps the SSD prefix cache across restarts, by default at `~/Library/Caches/Splash/prefix-cache`.
+- `--no-webui` disables the bundled UI. The API remains available.
 
-| Task | Command |
-| --- | --- |
-| List cached packs | `mtplx models` |
-| Inspect a pack's contract | `mtplx inspect <path>` |
-| Reclaim orphaned SSD cache files | `mtplx gc --apply` |
-| Inspect live server health | `curl -s http://127.0.0.1:8001/health \| jq` |
-| Inspect live settings | `mtplx settings get --port 8001` |
+The installed model is under `~/Library/Application Support/Splash/models/unsloth/`. `just doctor` checks the Splash version and looks for the installed pack and draft.
 
-## Sampler, profile and draft depth
+## Workstation: Strata
 
-MTPLX 2.13.3 sets these automatically from its `inkling2_loop` descriptor:
-
-- Sampler: `temperature = 1.0`, `top_p = 1.0`, `top_k = 0` (Thinking Machines' official sampler; client-sent overrides are respected).
-- Profile: `sustained` (recommended by the pack's `mtplx_runtime.json`).
-- Speculative decoding: native DSpark drafter at default depth `3` (range `1–7`), plus context-copy speculation.
-
-## Thinking
-
-Default reasoning effort is `high`. Accepted `reasoning_effort` values: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Thinking arrives in `reasoning_content` (both streaming and non-streaming).
-
-To disable thinking completely, send `"enable_thinking": false`. Sending `"reasoning_effort": "none"` alone still produces brief reasoning tokens.
-
-## Context and SSD session cache
-
-On this 64 GB M3 Max, MTPLX automatically resolves a machine-bound context window of `716,800` tokens (the model supports up to `1,048,576`, which would swap on 64 GB).
-
-The persistent SSD SessionBank cache (`~/.mtplx/session-bank`) is on by default and capped at `20GB` by `just serve` (`--ssd-session-cache-max-size 20GB`).
+Strata 0.2.34 serves the Compact v2 pack with DFlash2 on `127.0.0.1:8002`. The configured profile accepts text only and runs offline with one slot and a 262,144-token context. See [Workstation setup](workstation.md) for the service and storage settings.
 
 ## Clients
 
-Both clients point at provider `local-mlx` (`http://127.0.0.1:8001/v1`, model `inkling-2-mini`):
+Use the same loopback URLs from either host. The remote URL works only while the SSH tunnel and the remote runtime are both up.
 
-- **Zed:** `~/.config/zed/settings.json` (`max_tokens: 716800`, tools, images, parallel tool calls, interleaved reasoning).
-- **pi:** `~/.pi/agent/models.json` (`compat.thinkingFormat: "qwen"`, `headers["x-mtplx-client"]: "pi"`) plus `~/.pi/agent/extensions/mtplx-session-headers.ts` to forward `x-mtplx-session-id` for SSD SessionBank reuse across restarts.
+| pi model selector | API base URL | Context | Input |
+| --- | --- | ---: | --- |
+| `workstation/qwen4-35b-a3b` | `http://127.0.0.1:8002/v1` | 262,144 | Text |
+| `macbook/qwen4-35b-a3b` | `http://127.0.0.1:8001/v1` | 1,048,576 | Text, image, PDF |
+
+Keep these entries in the shared `bench` config `home/.pi/agent/models.json`. Pi reads them from `~/.pi/agent/models.json`; T3 Code uses them through its Pi provider on the machine where Pi runs. In Zed, use the `openai_compatible` entries in `bench`'s `home/.config/zed/settings.json`. Set the model ID to `qwen4-35b-a3b` for each endpoint and keep each client's context and input settings within that endpoint's limits.
+
+## SSH forwarding
+
+On the MacBook, run `just tunnel` in a separate terminal. The connection maps these loopback listeners:
+
+| SSH option | Listener | Destination |
+| --- | --- | --- |
+| `-L 127.0.0.1:8002:127.0.0.1:8002` | MacBook port 8002 | Strata on Linux |
+| `-R 127.0.0.1:8001:127.0.0.1:8001` | Linux port 8001 | Splash on MacBook |
+
+The SSH config must include your untracked `~/.ssh/config.local` with the `workstation` alias. Use `just tunnel <alias>` if you named it differently. Keep the workstation SSH server's remote forwards loopback-only (`GatewayPorts no`).
