@@ -60,7 +60,7 @@ serve-workstation:
 # Forward Strata to the Mac and Splash to the workstation over SSH
 [group('server')]
 tunnel host="workstation":
-    exec ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 127.0.0.1:{{ WORKSTATION_PORT }}:127.0.0.1:{{ WORKSTATION_PORT }} -R 127.0.0.1:{{ MAC_PORT }}:127.0.0.1:{{ MAC_PORT }} -- "$1"
+    exec ssh -N -o ControlMaster=no -o ControlPath=none -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 127.0.0.1:{{ WORKSTATION_PORT }}:127.0.0.1:{{ WORKSTATION_PORT }} -R 127.0.0.1:{{ MAC_PORT }}:127.0.0.1:{{ MAC_PORT }} -- "$1"
 
 # Show both OpenAI endpoints and, on Linux, the Strata system service
 [group('check')]
