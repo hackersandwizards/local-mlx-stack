@@ -45,6 +45,8 @@ just serve
 - `just pull`: fetch or update the pack into `~/.mtplx/models`.
 - `just doctor`: check `mtplx`, `llguidance`, and the pack's runtime contract.
 - `just bench`: end-to-end tok/s for one 300-token answer.
+- `just serve-mtplx-qwen4`: serve Qwen4 instead of Inkling on :8001 (MTPLX 3.1.0).
+- `just bench-matrix` and `just pi-sanity`: [cross-platform benchmarks](docs/benchmark-matrix.md).
 - `just status`: MTPLX status, cached models, and what answers on :8001.
 - `just stop`: stop the MTPLX daemon on :8001.
 
@@ -68,7 +70,7 @@ http://127.0.0.1:8001/v1  -> inkling-2-mini
 
 Run `just hooks` once per clone to enable the Git hooks.
 
-The recipes live in the `justfile`, the benchmark in `scripts/bench.sh`. `just doctor` plus one request is the check after a change: there is no test suite and no release. Rules and reasoning: [CLAUDE.md](CLAUDE.md).
+The recipes live in the `justfile`. Run `python3 -m unittest discover -s scripts -v` to test the benchmark clients against a mock server. Use `just doctor` plus one request to check changes to the served Inkling configuration. Rules and reasoning: [CLAUDE.md](CLAUDE.md).
 
 ## License
 

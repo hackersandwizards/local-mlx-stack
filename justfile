@@ -72,6 +72,13 @@ doctor:
 
 # --- Contenders (2026-12-07): Qwen4-35B-A3B and Inkling 2 Mini with DFlash2 drafts ---
 OMLX := "/Applications/oMLX.app/Contents/MacOS/omlx-cli"
+QWEN4_PACK := "Youssofal--Qwen4-35B-A3B-MTPLX-Optimized-Speed"
+QWEN4_DIR := env_var("HOME") + "/.mtplx/models/" + QWEN4_PACK
+
+# Serve the local Qwen4 pack on MTPLX 3.1.0 at :8001, instead of Inkling
+[group('contenders')]
+serve-mtplx-qwen4:
+    mtplx serve --model "{{QWEN4_DIR}}" --model-id qwen4-35b-a3b --host 127.0.0.1 --port {{PORT}} --ssd-session-cache-max-size {{SSD_CACHE_MAX}}
 
 # Serve Qwen4-35B-A3B on Splash (DFlash2 draft chosen automatically) on :8002
 [group('contenders')]
@@ -98,3 +105,15 @@ omlx-dflash offload="true":
 [group('check')]
 compare label port model runs="3":
     scripts/compare.py {{label}} {{port}} {{model}} {{runs}}
+
+# Run the cross-platform OpenAI throughput and latency matrix
+[group('check')]
+[positional-arguments]
+bench-matrix *args:
+    @scripts/bench_matrix.py "$@"
+
+# Test OpenAI tool calling on a small code repair with a trusted model server
+[group('check')]
+[positional-arguments]
+pi-sanity *args:
+    @scripts/pi_sanity.py "$@"

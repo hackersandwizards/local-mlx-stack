@@ -29,7 +29,7 @@ Inkling 2 Mini on MTPLX stays the served model until a tok/s comparison on a qui
 
 - Splash 1.7.7 (`brew install incoai/tap/splash`) on :8002: `just serve-splash-qwen4` (Unsloth `UD-Q4_K_M`, draft `RadixArk/Qwen4-35B-A3B-Dflash2`) or `just serve-splash-inkling`. Models live in the Hugging Face cache.
 - oMLX 0.8.6rc1 (release DMG, which carries the custom Metal kernels) on :8003: `just serve-omlx`, then `just omlx-dflash`. Models live in `~/.omlx/models`.
-- Measure with `just compare <label> <port> <model>` after the checks under Conventions. MTPLX v3, which the Youssofal Qwen4 packs need, is unreleased.
+- Measure with `just compare <label> <port> <model>` after the checks under Conventions. MTPLX 3.1.0 can serve the local Youssofal Qwen4 pack on :8001 with `just serve-mtplx-qwen4` instead of Inkling. See [the benchmark matrix](docs/benchmark-matrix.md) for cross-platform runs.
 
 ## Clients
 
